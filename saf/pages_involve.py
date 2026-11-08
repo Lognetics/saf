@@ -178,7 +178,7 @@ def donate():
     return page_hero(
         title="Donate",
         lede="Fund a child's school year, a household's shelter repair, or a trader's start in business. "
-             "One-off or monthly, from ₦5,000 upward, by card or bank transfer.",
+             "One-off or monthly, any amount you choose, by card or bank transfer.",
         eyebrow_text="Get involved",
         trail=[("Home", "/"), ("Get Involved", "/get-involved/"), ("Donate", None)],
     ) + f'''
@@ -214,9 +214,9 @@ def donate():
             </div>
             <div class="field mt-4">
               <label class="field__label" for="custom-amount">Other amount (₦)</label>
-              <input class="field__input" type="number" inputmode="numeric" min="5000" step="500"
-                     id="custom-amount" name="custom_amount" data-donate-custom placeholder="e.g. 15000">
-              <p class="field__hint" data-donate-min hidden style="color:#A61B1B">The minimum gift is ₦5,000.</p>
+              <input class="field__input" type="number" inputmode="decimal" min="1" step="any"
+                     id="custom-amount" name="custom_amount" data-donate-custom placeholder="Enter any amount">
+              <p class="field__hint">Any amount you choose.</p>
             </div>
             <p class="field__hint">The amounts above describe what a gift of that size typically covers within
               the standard package for that programme. They are not audited unit costs — we publish cost per

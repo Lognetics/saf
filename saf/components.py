@@ -313,7 +313,7 @@ def donate_band():
   <div class="container cta-band__inner">
     <div>
       <h2>Recurring giving lets us commit to a child for a full academic year</h2>
-      <p>One-off or monthly gifts, from ₦5,000 upward, by card or bank transfer. Every gift is receipted
+      <p>One-off or monthly gifts, any amount, by card or bank transfer. Every gift is receipted
          with our name and registration number.</p>
     </div>
     <div class="cta-band__actions">

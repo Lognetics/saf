@@ -34,7 +34,7 @@ NAV = [
         {"label": "Projects", "url": "/impact/projects/", "desc": "Delivered work, by year"},
     ]},
     {"label": "Get Involved", "url": "/get-involved/", "children": [
-        {"label": "Donate", "url": "/donate/", "desc": "One-off or monthly, from ₦5,000"},
+        {"label": "Donate", "url": "/donate/", "desc": "One-off or monthly, any amount"},
         {"label": "Partner With Us", "url": "/get-involved/partner/", "desc": "For organisations and funders"},
         {"label": "Volunteer", "url": "/get-involved/volunteer/", "desc": "Give time and skills"},
         {"label": "Become an Ambassador", "url": "/get-involved/ambassador/", "desc": "Champion the mission"},

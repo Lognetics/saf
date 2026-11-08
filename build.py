@@ -202,7 +202,7 @@ def register_pages():
         PC.get_involved(), "Get involved")
     add("/donate/", "Donate",
         "Fund a child's school year, a family's shelter repair or a trader's start. Give once or monthly "
-        "from ₦5,000, by card or bank transfer.",
+        "any amount, by card or bank transfer.",
         PC.donate(), "Get involved", DONATE_SCHEMA)
     add("/donate/thank-you/", "Thank you",
         "Your gift has been received. What happens next, and how to reach us with a question.",

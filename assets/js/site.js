@@ -246,10 +246,8 @@
         submit.textContent = amt > 0
           ? (monthly ? 'Give ' + fmt(amt) + ' monthly' : 'Give ' + fmt(amt))
           : 'Choose an amount';
-        submit.disabled = !(amt >= 5000);
+        submit.disabled = !(amt > 0);
       }
-      var warn = $('[data-donate-min]', donate);
-      if (warn) warn.hidden = !(amt > 0 && amt < 5000);
     }
 
     $$('input[name="amount"], input[name="frequency"]', donate).forEach(function (el) {

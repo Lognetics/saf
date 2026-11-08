@@ -746,7 +746,7 @@ def news_page(n, prev_item, next_item):
         {photo("children-outside", "4x3", sizes="(min-width: 940px) 336px, 100vw", cls="mb-5", max_width=640)}
         <div class="card">
           <h3>Support the work</h3>
-          <p class="small">One-off or monthly gifts, from ₦5,000 upward.</p>
+          <p class="small">One-off or monthly gifts, any amount.</p>
           <div class="btn-row mt-4">{btn("Donate", "/donate/", "cta")}</div>
         </div>
         {nav_html}

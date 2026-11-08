@@ -1435,7 +1435,7 @@ PUBLICATIONS_PENDING = [
 GET_INVOLVED = [
     {"slug": "donate", "teaser": "Fund a child's school year or a family's shelter.", "num": "01", "title": "Donate", "icon": "heart",
      "summary": "Fund a child's school year, a household's shelter repair, or a trader's start in business. "
-                "One-off or recurring gifts, from ₦5,000 upward.",
+                "One-off or recurring gifts, in any amount.",
      "detail": "Recurring giving matters more to us than any single total, because it lets us commit to a child "
                "for a full academic year.",
      "cta": "Give now"},
@@ -1454,7 +1454,7 @@ GET_INVOLVED = [
      "cta": "Register your interest"},
 ]
 
-# [WB 05] Preset tiers from ₦5,000 upward, each labelled with what it funds.
+# [WB 05] Preset tiers, each labelled with what it funds. Any other amount can be entered.
 # The amounts are presets; the descriptions describe the standard package, not a
 # verified unit cost — unit costs are published once a delivery cycle completes.
 DONATION_TIERS = [

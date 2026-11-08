@@ -787,7 +787,7 @@ def not_found():
       </article>
       <article class="card card--link">
         <h3><a class="stretched" href="/donate/">Donate</a></h3>
-        <p>One-off or monthly, from ₦5,000 upward.</p>
+        <p>One-off or monthly, any amount.</p>
       </article>
       <article class="card card--link">
         <h3><a class="stretched" href="/accountability/">Accountability</a></h3>
