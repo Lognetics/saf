@@ -4,7 +4,7 @@
 from . import data as D
 from .layout import (icon, esc, btn, section_head, note, table, bullets, paras,
                      section_nav, cta_band, stat_grid)
-from .components import (page_hero, doc_card, donate_band, contact_strip,
+from .components import (page_hero, doc_href, doc_card, donate_band, contact_strip,
                          photo, photo_credit_line)
 from .graphics import roadmap_graphic
 
@@ -120,7 +120,7 @@ def governance_policies():
     policy_cards = "".join(
         doc_card(f'{p["num"]} · {p["title"]}', p["summary"],
                  f'{esc(p["subtitle"])} · {esc(p["status"])}',
-                 f'/assets/documents/{p["file"]}')
+                 doc_href(p["file"]))
         for p in D.POLICIES)
 
     controls = table(["Control", "Requirement"],
@@ -245,13 +245,13 @@ def reports_publications():
     pubs = "".join(
         doc_card(p["title"], p["summary"],
                  f'{esc(p["category"])} · {esc(p["date"])} · {esc(p["pages"])} · PDF',
-                 f'/assets/documents/{p["file"]}')
+                 doc_href(p["file"]))
         for p in D.PUBLICATIONS)
 
     policies = "".join(
         doc_card(f'{p["num"]} · {p["title"]}', p["summary"],
                  f'{esc(p["category"])} · {esc(p["status"])} · PDF',
-                 f'/assets/documents/{p["file"]}')
+                 doc_href(p["file"]))
         for p in D.POLICIES)
 
     pending = table(["Publication", "When"],

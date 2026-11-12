@@ -19,3 +19,9 @@ venv/
 *.log
 .vercel
 .env*
+dist
+
+.cache/
+.venv/
+content/published.json
+dist/

@@ -39,8 +39,6 @@ SITE = {
     "email": "info@syniafoundation.org",
     "phone": "+234 707 339 1222",
     "phone_href": "+2347073391222",
-    "hotline": "+234 707 339 1222",       # one number: the 24/7 hotline was retired
-    "hotline_href": "+2347073391222",
     "hours": "Monday to Saturday, 8am to 6pm",
     "domain": "www.syniafoundation.org",
     "base_url": "https://www.syniafoundation.org",

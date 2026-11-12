@@ -10,6 +10,7 @@ Every page is generated from saf/data.py, so a change to a programme status, a
 partner or a figure is made in one place and propagates across the whole site.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -21,6 +22,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from saf import data as D                                    # noqa: E402
+from saf import cms                                          # noqa: E402
+
+# Content from the admin portal. The pristine values are kept for the portal's "reset" feature, then
+# the published edits are applied before any other module reads the data.
+SEED = cms.export_seed(D)
+CONTENT = cms.load()
+APPLIED = cms.apply_data(D, CONTENT.get("data"))
+D.SITE["phone_href"] = re.sub(r"[^\d+]", "", D.SITE["phone"])   # the tel: link follows the number shown
+
 from saf.layout import render, NAV, FOOTER_UTILITY, ACCOUNTABILITY_LINKS   # noqa: E402
 from saf import pages_home_about as PA                       # noqa: E402
 from saf import pages_programmes as PB                       # noqa: E402
@@ -379,95 +389,168 @@ def copy_documents():
 
 
 PHOTO_SRC = os.path.join(HERE, "photos-src")
+PHOTO_CACHE = os.path.join(HERE, "photo-cache")           # derivatives, kept between builds
+UPLOAD_SRC = os.path.join(HERE, ".cache", "photos-src")   # originals uploaded in the portal
+GEN_VERSION = "v1"
+
+
+def _sha1_file(path):
+    h = hashlib.sha1()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def photo_source(key, meta):
+    """Path to the original for a library photo. A photo uploaded in the portal is downloaded first."""
+    url = meta.get("url")
+    if url:
+        ext = os.path.splitext(url.split("?")[0])[1] or ".jpg"
+        path = os.path.join(UPLOAD_SRC, f"{key}-{hashlib.sha1(url.encode()).hexdigest()[:8]}{ext}")
+        if not os.path.exists(path):
+            os.makedirs(UPLOAD_SRC, exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(cms.fetch_bytes(url))
+        return path
+    return os.path.join(PHOTO_SRC, meta["file"])
 
 
 def build_photos():
-    """Generate exactly the crops the pages asked for — nothing more.
+    """Generate exactly the crops the pages asked for, once.
 
-    Every derivative is written without EXIF, which satisfies the safeguarding
-    requirement that no published image carries location data.
+    Results are kept in photo-cache/ and reused while the original and the crop are unchanged, so a
+    text-only publish takes seconds. Every derivative is written without EXIF, which satisfies the
+    safeguarding requirement that no published image carries location data.
     """
     try:
         from PIL import Image, ImageFile, ImageOps
+        ImageFile.LOAD_TRUNCATED_IMAGES = True
+        Image.MAX_IMAGE_PIXELS = None
     except ImportError:
-        print("  WARNING — Pillow not installed; photographs were not generated.")
-        return 0, 0
-
-    ImageFile.LOAD_TRUNCATED_IMAGES = True
-    Image.MAX_IMAGE_PIXELS = None
+        Image = None                              # cached derivatives can still be used without Pillow
+        print("  WARNING: Pillow not installed; only photographs already in photo-cache will be used.")
 
     from saf.components import REQUESTED, RATIOS, WIDTHS
 
     out_dir = os.path.join(DIST, "assets", "img", "photos")
     os.makedirs(out_dir, exist_ok=True)
+    os.makedirs(PHOTO_CACHE, exist_ok=True)
+    man_path = os.path.join(PHOTO_CACHE, "manifest.json")
+    manifest = json.load(open(man_path)) if os.path.exists(man_path) else {}
+
+    # every library photo gets a small thumbnail for the portal's picker
+    for key in D.PHOTOS:
+        REQUESTED.add((key, "4x3", "center", 640))
 
     written = 0
     total_bytes = 0
-    cache = {}
+    loaded = {}
+    src_fp = {}
 
     for key, ratio, focus, cap_w in sorted(REQUESTED):
-        meta = D.PHOTOS[key]
-        src_path = os.path.join(PHOTO_SRC, meta["file"])
-        if not os.path.isfile(src_path):
-            print(f"  WARNING — source photograph missing: {meta['file']}")
+        meta = D.PHOTOS.get(key)
+        if not meta:
             continue
-
-        if src_path not in cache:
-            im = Image.open(src_path)
-            im = ImageOps.exif_transpose(im)      # honour rotation, then drop EXIF
-            cache[src_path] = im.convert("RGB")
-        src = cache[src_path]
-
-        rw, rh = RATIOS[ratio]
-        target = rw / rh
-        sw, sh = src.size
-        current = sw / sh
-
-        if current > target:                      # too wide — trim the sides
-            new_w = int(round(sh * target))
-            left = (sw - new_w) // 2
-            box = (left, 0, left + new_w, sh)
-        else:                                     # too tall — trim top/bottom
-            new_h = int(round(sw / target))
-            if focus == "top":
-                top = 0
-            elif focus == "upper":
-                top = int((sh - new_h) * 0.18)
-            else:
-                top = (sh - new_h) // 2
-            box = (0, top, sw, top + new_h)
-
-        cropped = src.crop(box)
-
-        widths = [n for n in WIDTHS if n <= cap_w] or [WIDTHS[0]]
-        for w in widths:
-            if w > cropped.width * 1.15:          # never upscale beyond the source
+        stem_id = f"{key}-{ratio}-{focus}"
+        try:
+            src_path = photo_source(key, meta)
+        except Exception as exc:
+            print(f"  WARNING: could not fetch photograph {key}: {exc}")
+            src_path = ""
+        have_src = os.path.isfile(src_path)
+        if have_src and src_path not in src_fp:
+            src_fp[src_path] = _sha1_file(src_path)
+        fp = f"{GEN_VERSION}|{src_fp.get(src_path, '')}|{cap_w}"
+        entry = manifest.get(stem_id)
+        cached_ok = (entry and (not have_src or entry["fp"] == fp)
+                     and all(os.path.exists(os.path.join(PHOTO_CACHE, f)) for f in entry["files"]))
+        if not cached_ok:
+            if not have_src or Image is None:
+                print(f"  WARNING: cannot generate photograph {key} ({meta.get('file') or meta.get('url')})")
                 continue
-            h = int(round(w / target))
-            resized = cropped.resize((w, h), Image.LANCZOS)
-            stem = os.path.join(out_dir, f"{key}-{ratio}-{focus}-{w}")
-            resized.save(stem + ".jpg", "JPEG", quality=74, optimize=True,
-                         progressive=True, exif=b"")
-            resized.save(stem + ".webp", "WEBP", quality=72, method=6)
-            written += 2
-            total_bytes += os.path.getsize(stem + ".jpg") + os.path.getsize(stem + ".webp")
-
-        # Guarantee the src= fallback exists even if the source was small.
-        fb_w = widths[-1]
-        fallback = os.path.join(out_dir, f"{key}-{ratio}-{focus}-{fb_w}.jpg")
-        if not os.path.exists(fallback):
-            h = int(round(fb_w / target))
-            src_fallback = cropped.resize((fb_w, h), Image.LANCZOS)
-            src_fallback.save(fallback, "JPEG", quality=74, optimize=True,
-                              progressive=True, exif=b"")
+            if src_path not in loaded:
+                im = ImageOps.exif_transpose(Image.open(src_path))   # honour rotation, then drop EXIF
+                loaded[src_path] = im.convert("RGB")
+            src = loaded[src_path]
+            rw, rh = RATIOS[ratio]
+            target = rw / rh
+            sw, sh = src.size
+            if sw / sh > target:                  # too wide: trim the sides
+                new_w = int(round(sh * target))
+                left = (sw - new_w) // 2
+                box = (left, 0, left + new_w, sh)
+            else:                                 # too tall: trim top/bottom
+                new_h = int(round(sw / target))
+                if focus == "top":
+                    top = 0
+                elif focus == "upper":
+                    top = int((sh - new_h) * 0.18)
+                else:
+                    top = (sh - new_h) // 2
+                box = (0, top, sw, top + new_h)
+            cropped = src.crop(box)
+            widths = [n for n in WIDTHS if n <= cap_w] or [WIDTHS[0]]
+            files = []
+            for w in widths:
+                if w > cropped.width * 1.15:      # never upscale beyond the source
+                    continue
+                h = int(round(w / target))
+                resized = cropped.resize((w, h), Image.LANCZOS)
+                base = f"{stem_id}-{w}"
+                resized.save(os.path.join(PHOTO_CACHE, base + ".jpg"), "JPEG", quality=74, optimize=True,
+                             progressive=True, exif=b"")
+                resized.save(os.path.join(PHOTO_CACHE, base + ".webp"), "WEBP", quality=72, method=6)
+                files += [base + ".jpg", base + ".webp"]
+            fb_w = widths[-1]                     # guarantee the src= fallback even for a small original
+            fallback = f"{stem_id}-{fb_w}.jpg"
+            if fallback not in files:
+                h = int(round(fb_w / target))
+                cropped.resize((fb_w, h), Image.LANCZOS).save(
+                    os.path.join(PHOTO_CACHE, fallback), "JPEG", quality=74, optimize=True,
+                    progressive=True, exif=b"")
+                files.append(fallback)
+            entry = {"fp": fp, "files": files}
+            manifest[stem_id] = entry
+        for f in entry["files"]:
+            shutil.copy2(os.path.join(PHOTO_CACHE, f), os.path.join(out_dir, f))
             written += 1
-            total_bytes += os.path.getsize(fallback)
+            total_bytes += os.path.getsize(os.path.join(out_dir, f))
 
+    with open(man_path, "w") as fh:
+        json.dump(manifest, fh, indent=0, sort_keys=True)
     return written, total_bytes
 
 
+def write_portal(catalog, used, upload_cache):
+    """Everything the admin portal needs to know about the built site, plus the portal itself."""
+    src = os.path.join(HERE, "portal")
+    dest = os.path.join(DIST, "admin")
+    if os.path.isdir(src):
+        shutil.copytree(src, dest, dirs_exist_ok=True)
+    os.makedirs(dest, exist_ok=True)
+    pages = [{"url": u, "title": t, "kind": k, "noindex": n} for u, t, _d, _b, k, _s, n in PAGES]
+    seo = {u: {"title": t, "description": d} for u, t, d, _b, _k, _s, _n in PAGES}
+    photos = {k: {"alt": v.get("alt", ""), "focus": v.get("focus", "center"),
+                  "thumb": f"/assets/img/photos/{k}-4x3-center-400.jpg"} for k, v in D.PHOTOS.items()}
+    orphan_texts = [k for k in CONTENT["texts"] if k not in used]
+    orphan_images = [k for k in CONTENT["images"] if "img:" + k not in used]
+    def jd(name, obj):
+        with open(os.path.join(dest, name), "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
+    import glob
+    names = set(re.findall(r"^([A-Z][A-Z0-9_]+)\s*=", open(os.path.join(HERE, "saf", "data.py"), encoding="utf-8").read(), re.M))
+    code = "".join(open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(HERE, "saf", "*.py"))
+                   if not f.endswith(("data.py", "cms.py"))) + open(os.path.join(HERE, "build.py"), encoding="utf-8").read()
+    used_vars = sorted(n for n in names if re.search(r"\bD\." + n + r"\b", code))
+    jd("site.json", {"usedVars": used_vars, "pages": pages, "seo": seo, "photos": photos, "orphans": {"texts": orphan_texts, "images": orphan_images},
+                     "built": __import__("datetime").datetime.utcnow().isoformat() + "Z"})
+    jd("catalog.json", catalog)
+    jd("seed.json", SEED)
+
+
 def robots():
-    return (f"User-agent: *\nAllow: /\nDisallow: /search/\nDisallow: /donate/thank-you/\n\n"
+    return (f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /search/\nDisallow: /donate/thank-you/\n\n"
             f"Sitemap: {D.SITE['base_url']}/sitemap.xml\n")
 
 
@@ -536,11 +619,24 @@ def main():
         shutil.rmtree(DIST)
     os.makedirs(DIST, exist_ok=True)
 
+    # Stories added in the portal bring only a YouTube link; fetch the picture for any that lack one.
+    vid_dir = os.path.join(ASSETS, "img", "video")
+    for v in [D.DOCUMENTARY, D.FOUNDER_VIDEO] + list(D.EXTERNAL_STORIES):
+        if v.get("youtube_id") and not v.get("thumb"):
+            cms.ensure_video_thumb(v["youtube_id"], vid_dir)
+
     copy_assets()
     missing_docs = copy_documents()
 
+    from saf.components import REQUESTED
+    catalog, used, search_docs, upload_cache = {}, set(), [], {}
     too_long = []
     for url, title, description, body, kind, schema, noindex in PAGES:
+        seo = CONTENT["seo"].get(url) or {}
+        if seo.get("title"):
+            title = seo["title"]
+        if seo.get("description"):
+            description = fit_description(seo["description"], 160)
         if len(description) > 160:
             too_long.append((url, len(description)))
         # Organisation structured data on every page (the home page already carries it).
@@ -551,7 +647,14 @@ def main():
                           page_class="page-" + re.sub(r"[^a-z0-9]+", "-", kind.lower()).strip("-"),
                           schema=blocks, noindex=noindex,
                           og_type="article" if kind in ("News", "Story") else "website")
-        write(url_to_path(url), clean_prose(html_doc))
+        html_doc = clean_prose(html_doc)
+        html_doc = cms.process_page(url, html_doc, CONTENT, D.PHOTOS, REQUESTED, catalog, used)
+        html_doc = cms.localise(html_doc, os.path.join(DIST, "assets", "uploads"), cache=upload_cache)
+        write(url_to_path(url), html_doc)
+        if not noindex:
+            m = re.search(r"<main.*?</main>", html_doc, re.S)
+            search_docs.append({"u": url, "t": title, "s": description, "k": kind,
+                                "b": plain_text(m.group(0) if m else body)})
 
     # 404 — served by the host's error handler, so it lives at the root.
     write("404.html", clean_prose(render(url="/404.html", title="Page not found",
@@ -560,8 +663,8 @@ def main():
 
     photo_files, photo_bytes = build_photos()
 
-    write("search-index.json", clean_prose(json.dumps(build_search_index(), ensure_ascii=False,
-                                                         separators=(",", ":"))))
+    write("search-index.json", json.dumps(search_docs, ensure_ascii=False, separators=(",", ":")))
+    write_portal(catalog, used, upload_cache)
     write("sitemap.xml", sitemap_xml())
     write("robots.txt", robots())
     write("site.webmanifest", manifest())

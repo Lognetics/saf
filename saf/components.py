@@ -120,6 +120,25 @@ ROLE_ICON = {"board": ("scale", "Board of Trustees"), "adviser": ("lightbulb", "
              "executive": ("target", "Executive team")}
 
 
+def media_src(value, default_dir, slug_ext=""):
+    """A picture from the portal is a full URL or a site path; otherwise it is a file name under default_dir."""
+    if value and (value.startswith("http") or value.startswith("/")):
+        return value
+    return f"{default_dir}{value or ''}{slug_ext}"
+
+
+def person_photo(person):
+    return person.get("photo") or f"/assets/img/people/{person['slug']}.jpg"
+
+
+def video_thumb(video_id, item=None):
+    return (item or {}).get("thumb") or f"/assets/img/video/{video_id}.jpg"
+
+
+def doc_href(file):
+    return file if str(file).startswith(("http", "/")) else f"/assets/documents/{file}"
+
+
 def person_url(person):
     return f"/about/leadership/{person['slug']}/"
 
@@ -130,7 +149,7 @@ def person_card(person, group="board"):
     return f'''
 <article class="card card--person card--person-{group}" id="{person["slug"]}">
   <a class="person__photo" href="{person_url(person)}" tabindex="-1" aria-hidden="true">
-    <img src="/assets/img/people/{person["slug"]}.jpg" alt="" width="640" height="640" loading="lazy" decoding="async">
+    <img src="{person_photo(person)}" alt="" width="640" height="640" loading="lazy" decoding="async">
   </a>
   <p class="person__group" title="{esc(label)}">{icon(ic, "", 16)}<span>{esc(label)}</span></p>
   <h3>{esc(person["name"])}</h3>
@@ -147,7 +166,7 @@ def partner_card(partner):
     §01/§04]. Until then the partner shows as a text entry in the same card
     layout, so the grid stays even."""
     if partner.get("logo_permission") and partner.get("logo"):
-        slot = (f'<div class="partner__logo-slot"><img src="/assets/img/partners/{partner["logo"]}" '
+        slot = (f'<div class="partner__logo-slot"><img src="{media_src(partner["logo"], "/assets/img/partners/")}" '
                 f'alt="{esc(partner["name"])}" loading="lazy" decoding="async"></div>')
     else:
         slot = ('<div class="partner__logo-slot" aria-hidden="true">'
@@ -213,7 +232,7 @@ def yt_inline(video_id, title, url):
     """Click-to-play YouTube embed. Nothing is requested from YouTube until the visitor presses play."""
     return f'''
 <div class="yt" data-yt-inline="{video_id}" data-yt-title="{esc(title)}">
-  <img class="yt__thumb" src="/assets/img/video/{video_id}.jpg" alt="" width="960" height="540" loading="lazy" decoding="async">
+  <img class="yt__thumb" src="{video_thumb(video_id)}" alt="" width="960" height="540" loading="lazy" decoding="async">
   <button class="yt__btn" type="button" aria-label="Play video: {esc(title)}">
     <span class="yt__play">{icon("play", "", 34)}</span>
     <span class="yt__title">{esc(title)}</span>
@@ -231,7 +250,7 @@ def external_story_card(item):
   <button class="story__poster" type="button" data-yt="{item["youtube_id"]}"
           data-yt-title="{esc(item["title"])}" data-yt-url="{item["url"]}" data-yt-ratio="{"vertical" if short else "wide"}"
           aria-label="Play: {esc(item["title"])}">
-    <img class="story__thumb" src="/assets/img/video/{item["youtube_id"]}.jpg" alt="" width="720" height="450" loading="lazy" decoding="async">
+    <img class="story__thumb" src="{video_thumb(item["youtube_id"], item)}" alt="" width="720" height="450" loading="lazy" decoding="async">
     <span class="yt__play">{icon("play", "", 30)}</span>
     <span class="story__src">{icon("youtube", "", 16)} YouTube</span>
   </button>
@@ -251,7 +270,7 @@ def stories_strip():
     doc = D.DOCUMENTARY
     film = (f'<button class="film film--live" type="button" data-yt="{doc["youtube_id"]}" '
             f'data-yt-title="{esc(doc["title"])}" data-yt-url="{doc["url"]}" data-yt-ratio="wide">'
-            f'<img class="film__thumb" src="/assets/img/video/{doc["youtube_id"]}.jpg" alt="" width="960" height="540" loading="lazy" decoding="async">'
+            f'<img class="film__thumb" src="{video_thumb(doc["youtube_id"], doc)}" alt="" width="960" height="540" loading="lazy" decoding="async">'
             f'<span class="film__play">{icon("play", "", 34)}</span>'
             f'<span class="film__title">{esc(doc["title"])}</span>'
             f'<span class="film__blurb">{esc(doc["blurb"])}</span></button>')

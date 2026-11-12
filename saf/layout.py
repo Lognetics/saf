@@ -313,8 +313,8 @@ def header(current_url):
   <div class="container topbar__inner">
     <p class="topbar__reg">Empowering Communities Since 2018 &#x2014; <a href="mailto:{SITE["email"]}">{SITE["email"]}</a></p>
     <div class="topbar__right">
-      <a class="topbar__link" href="tel:{SITE["hotline_href"]}">{icon("phone", "topbar__icon", 16)}
-        <span><strong>{SITE["hotline"]}</strong></span></a>
+      <a class="topbar__link" href="tel:{SITE["phone_href"]}">{icon("phone", "topbar__icon", 16)}
+        <span><strong>{SITE["phone"]}</strong></span></a>
       <span class="topbar__socials">{socials}</span>
     </div>
   </div>
@@ -332,7 +332,7 @@ def header(current_url):
       <div class="nav__footer">
         <a class="nav__util" href="/search/">{icon("search", "", 18)} Search</a>
         <a class="nav__util" href="/complaints/">{icon("shield", "", 18)} Raise a concern</a>
-        <a class="nav__util" href="tel:{SITE["hotline_href"]}">{icon("phone", "", 18)} {SITE["hotline"]}</a>
+        <a class="nav__util" href="tel:{SITE["phone_href"]}">{icon("phone", "", 18)} {SITE["phone"]}</a>
       </div>
     </nav>
     <div class="header__actions">

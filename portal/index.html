@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Synia Aid Foundation site editor</title>
+<link rel="icon" href="/assets/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+
+<div id="login" class="login" hidden>
+  <form class="login__card" id="login-form" autocomplete="on">
+    <img class="login__logo" src="/assets/img/logo-full-240.png" alt="Synia Aid Foundation" width="120" height="122">
+    <h1>Site editor</h1>
+    <p class="muted">Sign in to edit the Synia Aid Foundation website.</p>
+    <label>Email<input id="login-email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="login-pass" type="password" autocomplete="current-password" required></label>
+    <p class="error" id="login-error" role="alert" hidden></p>
+    <button class="btn btn--primary" type="submit">Sign in</button>
+  </form>
+</div>
+
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <button class="topbar__menu" id="menu-btn" aria-label="Menu" type="button">&#9776;</button>
+    <a class="topbar__brand" href="#/"><img src="/assets/img/icon-32.png" alt="" width="24" height="24"> Site editor</a>
+    <div class="topbar__status" id="status" role="status"></div>
+    <div class="topbar__actions">
+      <a class="btn btn--ghost" href="/" target="_blank" rel="noopener">View live site</a>
+      <button class="btn btn--ghost" id="btn-save" type="button">Save draft</button>
+      <button class="btn btn--primary" id="btn-publish" type="button">Publish</button>
+    </div>
+  </header>
+  <nav class="side" id="side" aria-label="Sections"></nav>
+  <main class="main" id="main" tabindex="-1"></main>
+</div>
+
+<div id="modal-root"></div>
+<div id="toast-root" class="toasts" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/admin/config.js"></script>
+<script src="/admin/schema.js"></script>
+<script src="/admin/core.js"></script>
+<script src="/admin/ui.js"></script>
+<script src="/admin/visual.js"></script>
+<script src="/admin/views.js"></script>
+<script src="/admin/main.js"></script>
+</body>
+</html>

@@ -142,7 +142,7 @@ def donate():
       <input type="radio" name="amount" id="amt-{t["amount"]}" value="{t["amount"]}"
              {"checked" if t["amount"] == 25000 else ""}>
       <label for="amt-{t["amount"]}">
-        <span class="amount__icon">{icon(AMOUNT_ICONS[i], "", 20)}</span>
+        <span class="amount__icon">{icon(AMOUNT_ICONS[i % len(AMOUNT_ICONS)], "", 20)}</span>
         <span class="amount__value">{esc(t["label"])}</span>
         <span class="amount__funds">{esc(t["funds"])}</span>
       </label>

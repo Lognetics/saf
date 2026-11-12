@@ -10,7 +10,7 @@ from .layout import (icon, esc, chip, btn, section_head, note, table, stat_grid,
 from .components import (page_hero, pillar_card, programme_card,
                          person_card, partner_card, news_card, get_involved_grid,
                          donate_band, newsletter_band, contact_strip, programme_url,
-                         pillar_url, PILLAR_INDEX, photo, photo_credit_line, person_url, stories_strip, yt_inline,
+                         pillar_url, PILLAR_INDEX, photo, photo_credit_line, person_url, stories_strip, yt_inline, person_photo,
                          ROLE_ICON)
 from .graphics import nigeria_map, map_legend
 
@@ -32,7 +32,8 @@ def home():
     pillars = "".join(pillar_card(p, PILLAR_INDEX[p["slug"]]) for p in D.PILLARS)
     news = "".join(news_card(n) for n in D.NEWS[:3])
 
-    headline = D.NEED_STATS[2]
+    headline = (D.NEED_STATS[2] if len(D.NEED_STATS) > 2 else D.NEED_STATS[0] if D.NEED_STATS
+                else {"figure": "", "label": "", "sub": "", "icon": "people"})
 
     # The hero is the photograph. (A film behind the headline was tried and withdrawn: it looked soft.)
     hero_bg = ""
@@ -176,7 +177,7 @@ def who_we_are():
         for k, (ic, lab) in TIMELINE_TYPES.items())
 
     principles = "".join(
-        f'<div class="principle"><span class="principle__icon">{icon(PRINCIPLE_ICONS[i], "", 22)}</span>'
+        f'<div class="principle"><span class="principle__icon">{icon(PRINCIPLE_ICONS[i % len(PRINCIPLE_ICONS)], "", 22)}</span>'
         f'<h3>{esc(t)}</h3><p>{esc(b)}</p></div>'
         for i, (t, b) in enumerate(D.OPERATING_PRINCIPLES))
 
@@ -400,7 +401,7 @@ def leadership_bio(person, group):
     <div class="grid grid--sidebar">
       <article class="prose">
         <div class="bio__head">
-          <img class="bio__photo" src="/assets/img/people/{person["slug"]}.jpg" alt="Portrait of {esc(person["name"])}" width="640" height="640">
+          <img class="bio__photo" src="{person_photo(person)}" alt="Portrait of {esc(person["name"])}" width="640" height="640">
           <div>
             <p class="person__role">{esc(person["role"])}</p>
             <p class="person__creds mb-0">{esc(person["credentials"])}</p>
@@ -519,7 +520,7 @@ GROUP_ICONS = ["house", "book", "people", "heart", "users-check", "globe"]
 def who_we_serve():
     groups = table(
         ["Group", "Definition", "Primary programmes"],
-        [[f'<span class="group-name"><span class="group-icon">{icon(GROUP_ICONS[i], "", 20)}</span>'
+        [[f'<span class="group-name"><span class="group-icon">{icon(GROUP_ICONS[i % len(GROUP_ICONS)], "", 20)}</span>'
           f'<strong>{esc(a)}</strong></span>', esc(b), f'<span class="tag tag--muted">{esc(c)}</span>']
          for i, (a, b, c) in enumerate(D.BENEFICIARY_GROUPS)])
 

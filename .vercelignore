@@ -1,2 +1,6 @@
 photos-src
 .git
+dist
+.cache
+.env*
+.venv

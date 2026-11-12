@@ -309,7 +309,7 @@ def safeguarding():
         {photo("children-outside", "4x3", sizes="(min-width: 940px) 336px, 100vw", cls="mb-5", max_width=640)}
         <div class="card">
           <h3>Report a concern now</h3>
-          <p><a href="tel:{D.SITE["hotline_href"]}"><strong>{D.SITE["hotline"]}</strong></a></p>
+          <p><a href="tel:{D.SITE["phone_href"]}"><strong>{D.SITE["phone"]}</strong></a></p>
           <p><a href="mailto:{D.SITE["email"]}?subject=Safeguarding%20concern">{D.SITE["email"]}</a></p>
           <div class="btn-row mt-4">{btn("How to raise a concern", "/complaints/", "cta", "shield")}</div>
         </div>
