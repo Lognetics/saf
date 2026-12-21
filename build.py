@@ -679,6 +679,10 @@ def main():
         "  Permissions-Policy: geolocation=(), microphone=(), camera=()\n"
         "  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload\n"
         "/assets/*\n"
+        "  Cache-Control: public, max-age=86400, must-revalidate\n"
+        "/assets/css/*\n"
+        "  Cache-Control: public, max-age=31536000, immutable\n"
+        "/assets/js/*\n"
         "  Cache-Control: public, max-age=31536000, immutable\n"
     ))
     write("_redirects", (

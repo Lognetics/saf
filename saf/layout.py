@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 """Page shell, navigation and shared UI components."""
 
+import hashlib
 import html
 import json
+import os
 
 from .data import SITE, STATUSES
 
@@ -447,6 +449,22 @@ def footer():
 # Document shell
 # ---------------------------------------------------------------------------
 
+_ASSET_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
+_ASSET_V = {}
+
+
+def asset(path):
+    """/assets/... URL with a fingerprint of the file, so a changed file is always fetched fresh even though
+    browsers are allowed to keep the old one for a year."""
+    if path not in _ASSET_V:
+        try:
+            with open(os.path.join(_ASSET_DIR, path.replace("/assets/", "", 1)), "rb") as fh:
+                _ASSET_V[path] = hashlib.sha1(fh.read()).hexdigest()[:10]
+        except OSError:
+            _ASSET_V[path] = "0"
+    return f"{path}?v={_ASSET_V[path]}"
+
+
 def render(*, url, title, description, body, page_class="", schema=None,
            og_type="website", noindex=False):
     full_title = title if title.endswith(SITE["name"]) else f"{title} | {SITE['name']}"
@@ -480,7 +498,7 @@ def render(*, url, title, description, body, page_class="", schema=None,
 <link rel="icon" href="/assets/img/icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/icon-180.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="stylesheet" href="/assets/css/site.css">
+<link rel="stylesheet" href="{asset("/assets/css/site.css")}">
 {schema_blocks}
 </head>
 <body class="{page_class}">
@@ -489,7 +507,7 @@ def render(*, url, title, description, body, page_class="", schema=None,
 {body}
 </main>
 {footer()}
-<script src="/assets/js/config.js" defer></script>
-<script src="/assets/js/site.js" defer></script>
+<script src="{asset("/assets/js/config.js")}" defer></script>
+<script src="{asset("/assets/js/site.js")}" defer></script>
 </body>
 </html>'''
