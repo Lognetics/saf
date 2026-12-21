@@ -127,7 +127,7 @@ async function saveDraft(quiet) {
 
 async function api(name, body) {
   const { data: { session } } = await sb.auth.getSession();
-  const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (session ? session.access_token : '') }, body: JSON.stringify(body || {}) });
+  const r = await fetch('/api/' + name + '/', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (session ? session.access_token : '') }, body: JSON.stringify(body || {}) });
   let j = {}; try { j = await r.json(); } catch (_) {}
   if (!r.ok || j.error) throw new Error(j.error || ('Request failed (' + r.status + ')'));
   return j;

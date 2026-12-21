@@ -6,7 +6,7 @@ A private editor at `/admin/` lets the Foundation change the website without a d
 
 ```
  client edits in /admin/  ->  draft saved in Supabase  ->  Publish
-   ->  Supabase `publish` function copies draft to "published" and calls a Vercel Deploy Hook
+   ->  Vercel function api/publish.js copies draft to "published" and calls a Vercel Deploy Hook
    ->  Vercel runs scripts/vercel-build.sh:
          scripts/fetch_content.py   reads the published JSON from Supabase into content/published.json
          build.py                   applies it (saf/cms.py) and generates the static site into dist/
@@ -31,7 +31,8 @@ Uploaded pictures and PDFs go to the Supabase Storage bucket `media`; the build 
 
 - `saf/cms.py` content layer used by the build (apply data, find editable text blocks, photo slots, SEO, uploads).
 - `portal/` the editor (plain HTML/JS, no build step); copied to `dist/admin/` by `build.py`.
-- `supabase/schema.sql` tables, access rules, storage bucket. `supabase/functions/` the `publish` and `admins` functions.
+- `supabase/setup.sql` tables, access rules, storage bucket, first owner (run once in the Supabase SQL editor).
+- `api/publish.js`, `api/admins.js` Vercel functions (publish; manage who can sign in). They use the secret key and deploy hook from Vercel environment variables.
 - `scripts/fetch_content.py`, `scripts/vercel-build.sh` build steps. `photo-cache/` generated image sizes, kept so a text-only publish takes seconds.
 - `content/published.json` written at build time (not committed).
 
@@ -43,9 +44,10 @@ Uploaded pictures and PDFs go to the Supabase Storage bucket `media`; the build 
 - `python3 build.py` with no content builds the site exactly as before. `SAF_CONTENT=/path/to.json python3 build.py` builds from a test document.
 - Programmes, pillars, the navigation and the page set are fixed in code; their words and pictures are editable.
 
-## One-time setup
+## Set-up (already done for this project)
 
-1. Supabase: create a project; run `supabase/schema.sql`; deploy both functions; create the first owner user.
-2. `portal/config.js`: set `supabaseUrl` and the public `supabaseKey`.
-3. Vercel: set env vars `SUPABASE_URL`, `SUPABASE_ANON_KEY`; create a Deploy Hook (Settings, Git) and store its address as the
-   Supabase function secret `VERCEL_DEPLOY_HOOK`.
+1. Supabase: run `supabase/setup.sql`; create the `media` bucket (the SQL does this) and the first owner user.
+2. `portal/config.js` holds the project address and the public (publishable) key.
+3. Vercel environment variables (production): `SUPABASE_URL`, `SUPABASE_ANON_KEY` (publishable key), `SUPABASE_SECRET_KEY`,
+   `VERCEL_DEPLOY_HOOK` (Settings, Git, Deploy Hooks). To rotate the secret key: create a new one in Supabase, update
+   `SUPABASE_SECRET_KEY` in Vercel, redeploy.
