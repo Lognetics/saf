@@ -38,6 +38,12 @@ from saf import pages_involve as PC                          # noqa: E402
 from saf import pages_accountability as PD                   # noqa: E402
 from saf import pages_utility as PE                          # noqa: E402
 from saf.components import programme_url, pillar_url, person_url   # noqa: E402
+from saf import pages_custom as PU                           # noqa: E402
+from saf import layout as L                                  # noqa: E402
+
+# The menu and footer links live in layout.py; they are editable too.
+SEED.update(json.loads(json.dumps({n: getattr(L, n) for n in cms.LAYOUT_VARS}, default=list)))
+cms.apply_data(L, CONTENT.get("data"), only=set(cms.LAYOUT_VARS))
 
 DIST = os.path.join(HERE, "dist")
 ASSETS = os.path.join(HERE, "assets")
@@ -249,6 +255,16 @@ def register_pages():
             PB.news_page(n, prev_item, next_item), "News",
             article_schema(n, f'/news/{n["slug"]}/'))
 
+    # --- Pages created in the portal ---------------------------------------
+    taken = {p[0] for p in PAGES}
+    for cp in D.CUSTOM_PAGES:
+        url = "/%s/" % cp["slug"]
+        if url in taken or cp["slug"] in ("admin", "api", "assets", "donate", "news", "about", "impact", "contact"):
+            print("  WARNING: custom page %s clashes with an existing address and was skipped" % url)
+            continue
+        taken.add(url)
+        add(url, cp["title"], cp.get("description") or cp.get("lede") or cp["title"], PU.custom_page(cp), "Custom pages")
+
     # --- Contact and utility ----------------------------------------------
     add("/contact/", "Contact us",
         "Head office in Maitama, Abuja. Phone, email, office hours, a map and a contact form "
@@ -278,25 +294,31 @@ def register_pages():
 
 def sitemap_groups():
     people = [(p["name"], person_url(p)) for p in D.BOARD + D.EXECUTIVE]
-    return [
-        ("Home", [("Home", "/")]),
-        ("About us", [(c["label"], c["url"]) for c in NAV[1]["children"]] + people),
-        ("What we do", [("Overview", "/what-we-do/")]
-         + [(p["name"], pillar_url(p["slug"])) for p in D.PILLARS]
-         + [(p["short_name"], programme_url(p["slug"])) for p in D.PROGRAMMES]),
-        ("Our impact", [("Overview & How We Measure Impact", "/impact/"), ("Stories", "/impact/stories/")]
-         + [(s["title"], f'/impact/stories/{s["slug"]}/') for s in D.STORIES]
-         + [("Projects", "/impact/projects/")]),
-        ("Get involved", [("Overview", "/get-involved/"), ("Donate", "/donate/"),
-                          ("Partner with us", "/get-involved/partner/"),
-                          ("Volunteer", "/get-involved/volunteer/"),
-                          ("Become an ambassador", "/get-involved/ambassador/")]),
-        ("Accountability", list(ACCOUNTABILITY_LINKS)
-         + [("Safeguarding statement", "/safeguarding/"), ("Complaints", "/complaints/")]),
-        ("News", [("All news", "/news/")] + [(n["title"], f'/news/{n["slug"]}/') for n in D.NEWS]),
-        ("Contact and utility", [("Contact", "/contact/"), ("Search", "/search/")]
-         + [(l, u) for l, u in FOOTER_UTILITY]),
-    ]
+    more = {
+        "/about/": people,
+        "/what-we-do/": [(p["name"], pillar_url(p["slug"])) for p in D.PILLARS]
+                        + [(p["short_name"], programme_url(p["slug"])) for p in D.PROGRAMMES],
+        "/impact/": [(s["title"], f'/impact/stories/{s["slug"]}/') for s in D.STORIES],
+        "/news/": [(n["title"], f'/news/{n["slug"]}/') for n in D.NEWS],
+    }
+    groups = [("Home", [("Home", "/")])]
+    for item in NAV:
+        if item["url"] == "/":
+            continue
+        links = [(c["label"], c["url"]) for c in item.get("children", [])] or [(item["label"], item["url"])]
+        seen, merged = set(), []
+        for lab, u in links + more.get(item["url"], []):
+            if u not in seen:
+                seen.add(u)
+                merged.append((lab, u))
+        groups.append((item["label"], merged))
+    groups.append(("Accountability", list(ACCOUNTABILITY_LINKS)
+                   + [("Safeguarding statement", "/safeguarding/"), ("Complaints", "/complaints/")]))
+    custom = [(p["title"], "/%s/" % p["slug"]) for p in D.CUSTOM_PAGES]
+    if custom:
+        groups.append(("More pages", custom))
+    groups.append(("Utility", [("Search", "/search/")] + [(l, u) for l, u in FOOTER_UTILITY]))
+    return groups
 
 
 # ---------------------------------------------------------------------------
@@ -405,6 +427,9 @@ def _sha1_file(path):
 def photo_source(key, meta):
     """Path to the original for a library photo. A photo uploaded in the portal is downloaded first."""
     url = meta.get("url")
+    if url and not cms.media_allowed(url):
+        print(f"  WARNING: ignoring photograph address outside the Foundation's storage: {key}")
+        url = ""
     if url:
         ext = os.path.splitext(url.split("?")[0])[1] or ".jpg"
         path = os.path.join(UPLOAD_SRC, f"{key}-{hashlib.sha1(url.encode()).hexdigest()[:8]}{ext}")
@@ -413,7 +438,7 @@ def photo_source(key, meta):
             with open(path, "wb") as fh:
                 fh.write(cms.fetch_bytes(url))
         return path
-    return os.path.join(PHOTO_SRC, meta["file"])
+    return os.path.join(PHOTO_SRC, meta.get("file") or "missing")
 
 
 def build_photos():
@@ -522,6 +547,32 @@ def build_photos():
     return written, total_bytes
 
 
+def apply_brand_logo():
+    """A logo uploaded in the portal replaces the built-in one in the header, footer and browser icons."""
+    url = (D.BRAND or {}).get("logo")
+    if not url or not cms.media_allowed(url):
+        return
+    try:
+        from PIL import Image
+        import io
+        im = Image.open(io.BytesIO(cms.fetch_bytes(url))).convert("RGBA")
+    except Exception as exc:
+        print("  WARNING: could not use the uploaded logo (%s)" % exc)
+        return
+    out = os.path.join(DIST, "assets", "img")
+    for w in (240, 480, 960):
+        t = im.copy()
+        t.thumbnail((w, w), Image.LANCZOS)
+        t.save(os.path.join(out, "logo-full-%d.png" % w), optimize=True)
+    for n in (32, 180, 512):
+        pad = int(n * 0.08)
+        t = im.copy()
+        t.thumbnail((n - 2 * pad, n - 2 * pad), Image.LANCZOS)
+        c = Image.new("RGBA", (n, n), (255, 255, 255, 255))
+        c.alpha_composite(t, ((n - t.width) // 2, (n - t.height) // 2))
+        c.convert("RGB").save(os.path.join(out, "icon-%d.png" % n), optimize=True)
+
+
 def write_portal(catalog, used, upload_cache):
     """Everything the admin portal needs to know about the built site, plus the portal itself."""
     src = os.path.join(HERE, "portal")
@@ -530,11 +581,13 @@ def write_portal(catalog, used, upload_cache):
         shutil.copytree(src, dest, dirs_exist_ok=True)
     os.makedirs(dest, exist_ok=True)
     pages = [{"url": u, "title": t, "kind": k, "noindex": n} for u, t, _d, _b, k, _s, n in PAGES]
+    pages.append({"url": "/404.html", "title": "Page not found (404)", "kind": "Utility", "noindex": True})
     seo = {u: {"title": t, "description": d} for u, t, d, _b, _k, _s, _n in PAGES}
     photos = {k: {"alt": v.get("alt", ""), "focus": v.get("focus", "center"),
                   "thumb": f"/assets/img/photos/{k}-4x3-center-400.jpg"} for k, v in D.PHOTOS.items()}
     orphan_texts = [k for k in CONTENT["texts"] if k not in used]
     orphan_images = [k for k in CONTENT["images"] if "img:" + k not in used]
+    orphan_links = [k for k in CONTENT.get("links", {}) if "lnk:" + k.split("@")[0] not in used]
     def jd(name, obj):
         with open(os.path.join(dest, name), "w", encoding="utf-8") as fh:
             json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
@@ -543,9 +596,10 @@ def write_portal(catalog, used, upload_cache):
     code = "".join(open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(HERE, "saf", "*.py"))
                    if not f.endswith(("data.py", "cms.py"))) + open(os.path.join(HERE, "build.py"), encoding="utf-8").read()
     used_vars = sorted(n for n in names if re.search(r"\bD\." + n + r"\b", code))
-    jd("site.json", {"usedVars": used_vars, "pages": pages, "seo": seo, "photos": photos, "orphans": {"texts": orphan_texts, "images": orphan_images},
+    jd("site.json", {"usedVars": used_vars, "pages": pages, "seo": seo, "photos": photos, "orphans": {"texts": orphan_texts, "images": orphan_images, "links": orphan_links},
                      "built": __import__("datetime").datetime.utcnow().isoformat() + "Z"})
     jd("catalog.json", catalog)
+    jd("links.json", cms.catalog_links)
     jd("seed.json", SEED)
 
 
@@ -627,6 +681,7 @@ def main():
 
     copy_assets()
     missing_docs = copy_documents()
+    apply_brand_logo()
 
     from saf.components import REQUESTED
     catalog, used, search_docs, upload_cache = {}, set(), [], {}
@@ -657,9 +712,11 @@ def main():
                                 "b": plain_text(m.group(0) if m else body)})
 
     # 404 — served by the host's error handler, so it lives at the root.
-    write("404.html", clean_prose(render(url="/404.html", title="Page not found",
-                                         description="The page you asked for could not be found.",
-                                         body=PE.not_found(), page_class="page-utility", noindex=True)))
+    h404 = clean_prose(render(url="/404.html", title="Page not found",
+                              description="The page you asked for could not be found.",
+                              body=PE.not_found(), page_class="page-utility", noindex=True))
+    h404 = cms.process_page("/404.html", h404, CONTENT, D.PHOTOS, REQUESTED, catalog, used)
+    write("404.html", cms.localise(h404, os.path.join(DIST, "assets", "uploads"), cache=upload_cache))
 
     photo_files, photo_bytes = build_photos()
 

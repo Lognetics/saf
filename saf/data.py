@@ -1964,3 +1964,19 @@ GET_INVOLVED_PHOTOS = {
     "volunteer": "children-community",
     "ambassador": "woman-portrait",
 }
+
+
+# ---------------------------------------------------------------------------
+# 99. ADDED THROUGH THE ADMIN PORTAL
+# ---------------------------------------------------------------------------
+
+# Pages created in the portal. Each: slug, title, eyebrow, lede, description, hero (photo key) and sections.
+# A section: heading, body (list of paragraphs), photo (library key), video (YouTube link),
+# button_label, button_url, style ("plain" | "tinted" | "navy") and layout ("text-left" | "text-right").
+CUSTOM_PAGES = []
+
+# Brand colours. Empty means the standard colours.
+THEME = {"navy": "#0F2A47", "blue": "#026DB3", "orange": "#F18A1B"}
+
+# A logo uploaded in the portal replaces the built-in one (header, footer and browser icon).
+BRAND = {"logo": ""}

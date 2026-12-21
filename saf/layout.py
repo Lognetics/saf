@@ -6,7 +6,7 @@ import html
 import json
 import os
 
-from .data import SITE, STATUSES
+from .data import SITE, STATUSES, THEME
 
 # ---------------------------------------------------------------------------
 # Navigation — eight top-level items: the seven the brief specifies, plus an
@@ -449,6 +449,22 @@ def footer():
 # Document shell
 # ---------------------------------------------------------------------------
 
+_DEFAULT_THEME = {"navy": "#0F2A47", "blue": "#026DB3", "orange": "#F18A1B"}
+
+
+def theme_style():
+    """Brand colours chosen in the portal. Nothing is added unless they differ from the standard colours."""
+    import re as _re
+    parts = []
+    for name, std in _DEFAULT_THEME.items():
+        v = str((THEME or {}).get(name) or "").strip()
+        if _re.match(r"^#[0-9a-fA-F]{6}$", v) and v.lower() != std.lower():
+            parts.append("--%s:%s" % (name, v))
+            if name == "navy":
+                parts.append("--navy-800:%s" % v)
+    return "<style>:root{%s}</style>" % ";".join(parts) if parts else ""
+
+
 _ASSET_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
 _ASSET_V = {}
 
@@ -498,7 +514,7 @@ def render(*, url, title, description, body, page_class="", schema=None,
 <link rel="icon" href="/assets/img/icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/icon-180.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="stylesheet" href="{asset("/assets/css/site.css")}">
+<link rel="stylesheet" href="{asset("/assets/css/site.css")}">{theme_style()}
 {schema_blocks}
 </head>
 <body class="{page_class}">

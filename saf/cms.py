@@ -42,10 +42,10 @@ NOT_EDITABLE = {"STATUSES", "PHOTOS_WITHHELD", "CONTACT_SUBJECTS", "STORY_FORMAT
 
 def load(path=CONTENT_FILE):
     if not os.path.isfile(path):
-        return {"data": {}, "texts": {}, "images": {}, "seo": {}}
+        return {"data": {}, "texts": {}, "images": {}, "seo": {}, "links": {}}
     with open(path, encoding="utf-8") as fh:
         doc = json.load(fh)
-    for k in ("data", "texts", "images", "seo"):
+    for k in ("data", "texts", "images", "seo", "links"):
         doc.setdefault(k, {})
     return doc
 
@@ -62,7 +62,7 @@ def _tuplify(value, like):
     return value
 
 
-_URL_KEYS = {"url", "photo", "logo", "thumb", "file", "src", "href"}
+_URL_KEYS = {"url", "photo", "logo", "thumb", "file", "src", "href", "button_url", "video"}
 _SAFE_URL = re.compile(r"^(https?://[^\s\"'<>]+|/[^\s\"'<>]*|[A-Za-z0-9._()\- ]+)$")
 _SLUG_KEYS = {"slug", "youtube_id"}
 _SAFE_SLUG = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -85,15 +85,23 @@ def clean_value(value, key=None):
     return value
 
 
-def apply_data(D, overrides):
+LAYOUT_VARS = ("NAV", "FOOTER_UTILITY", "ACCOUNTABILITY_LINKS")
+
+
+def apply_data(D, overrides, only=None):
     """Replace variables on the data module, in place where possible so that anything that already
     holds a reference (for example SITE, imported by name) sees the change."""
     applied = []
     for name, value in (overrides or {}).items():
         if not name.isupper() or name in NOT_EDITABLE or not hasattr(D, name):
             continue
+        if only is not None and name not in only:
+            continue
         cur = getattr(D, name)
         value = _tuplify(clean_value(value), cur)
+        if name in ("FOOTER_UTILITY", "ACCOUNTABILITY_LINKS") and isinstance(value, list):
+            value = [[str(r[0]), r[1] if len(r) > 1 and _SAFE_URL.match(str(r[1]).strip()) else "/"] for r in value if r]
+            value = _tuplify(value, cur)
         if isinstance(cur, list) and isinstance(value, list):
             cur[:] = value
         elif isinstance(cur, dict) and isinstance(value, dict):
@@ -102,14 +110,15 @@ def apply_data(D, overrides):
         else:
             setattr(D, name, value)
         applied.append(name)
-    _validate(D)
+    if only is None:
+        _validate(D)
     return applied
 
 
 # The field that must be filled in for a record to be published, and whether it needs a web-safe slug.
-_REQUIRED = {"BOARD": "name", "EXECUTIVE": "name", "NEWS": "title", "STORIES": "title", "PARTNERS": "name",
+_REQUIRED = {"CUSTOM_PAGES": "title", "BOARD": "name", "EXECUTIVE": "name", "NEWS": "title", "STORIES": "title", "PARTNERS": "name",
              "EXTERNAL_STORIES": "youtube_id", "PUBLICATIONS": "title", "POLICIES": "title"}
-_SLUGGED = {"BOARD", "EXECUTIVE", "NEWS", "STORIES", "PARTNERS", "POLICIES"}
+_SLUGGED = {"CUSTOM_PAGES", "BOARD", "EXECUTIVE", "NEWS", "STORIES", "PARTNERS", "POLICIES"}
 
 
 def _validate(D):
@@ -135,7 +144,7 @@ def _validate(D):
         lst[:] = keep
 
 
-def export_seed(D):
+def export_seed(D, extra=None):
     """The current content of every editable variable, as plain JSON. The admin portal starts from
     this, and a build with this document applied must produce the same site as a build without."""
     out = {}
@@ -143,6 +152,8 @@ def export_seed(D):
         if not name.isupper() or name.startswith("_") or name in NOT_EDITABLE:
             continue
         out[name] = json.loads(json.dumps(getattr(D, name), default=list))
+    for name, value in (extra or {}).items():
+        out[name] = json.loads(json.dumps(value, default=list))
     return out
 
 
@@ -214,6 +225,7 @@ def _parse(html):
     stack = []          # open elements: dicts
     blocks = []
     figures = []
+    anchors = []
     skip_depth = 0
     svg_depth = 0
     n = len(html)
@@ -259,15 +271,20 @@ def _parse(html):
                 svg_depth -= 1
             if el["name"] == "figure" and "photo" in el["attrs"] and not el["skip"]:
                 figures.append(el)
+            if el["name"] == "a" and re.search(r'class="[^"]*\bbtn\b', el["attrs"]) and not el["skip"]:
+                anchors.append(el)
             if el["name"] in _TARGETS and not el["skip"] and not el["block_child"]:
                 inner = html[el["inner_start"]:el["inner_end"]]
                 text = _plain(inner)
                 if len(text) >= 2 and re.search(r"[A-Za-z]{2}", text):
                     blocks.append(el)
-    return blocks, figures
+    return blocks, figures, anchors
 
 
 _IMG_SRC = re.compile(r'/assets/img/photos/(?P<key>.+?)-(?P<ratio>\d+x\d+)-(?P<focus>[a-z]+)-(?P<w>\d+)\.(?:jpg|webp)')
+
+
+catalog_links = {}
 
 
 def process_page(url, html, doc, photos, requested, catalog, used):
@@ -276,7 +293,7 @@ def process_page(url, html, doc, photos, requested, catalog, used):
     texts, images = doc.get("texts", {}), doc.get("images", {})
 
     # --- A. photo slots (whole <figure> elements are rewritten, from the end backwards) -------------
-    _, figures = _parse(html)
+    _, figures, _a = _parse(html)
     seen, fig_edits = {}, []
     for el in figures:
         seg = html[el["start"]:el["end"]]
@@ -305,8 +322,41 @@ def process_page(url, html, doc, photos, requested, catalog, used):
     for s0, e0, seg in sorted(fig_edits, key=lambda x: -x[0]):
         html = html[:s0] + seg + html[e0:]
 
+    # --- B0. buttons and button-style links (label and address) -------------------------------------
+    links = doc.get("links", {})
+    _b, _f, anchors = _parse(html)
+    link_edits, link_cat = [], []
+    for el in anchors:
+        tag = html[el["start"]:el["inner_start"]]
+        hm = re.search(r'href="([^"]*)"', tag)
+        href = _h.unescape(hm.group(1)) if hm else ""
+        inner = html[el["inner_start"]:el["inner_end"]]
+        svg_at = inner.find("<svg")
+        label_html = inner if svg_at < 0 else inner[:svg_at]
+        tail = "" if svg_at < 0 else inner[svg_at:]
+        label = _plain(label_html)
+        if not label:
+            continue
+        k = hashlib.sha1((href + "|" + label).encode()).hexdigest()[:10]
+        used.add("lnk:" + k)
+        ov = links.get(k) or links.get(k + "@" + url)
+        new_tag = tag
+        new_inner = inner
+        if ov:
+            used.add("lnk:" + k)
+            if ov.get("href") and re.match(r"^(https?:|mailto:|tel:|/|#)", ov["href"].strip(), re.I):
+                new_tag = re.sub(r'href="[^"]*"', 'href="%s"' % _h.escape(ov["href"].strip(), quote=True), new_tag, count=1)
+            if ov.get("text"):
+                new_inner = _h.escape(ov["text"].strip()[:120]) + (" " if tail and not label_html.endswith(" ") else "") + tail
+        new_tag = new_tag[:-1] + ' data-el="%s">' % k
+        link_edits.append((el["start"], el["inner_end"], new_tag + new_inner))
+        link_cat.append({"k": k, "label": label, "href": href})
+    for s0, e0, r in sorted(link_edits, key=lambda x: -x[0]):
+        html = html[:s0] + r + html[e0:]
+    catalog_links[url] = link_cat
+
     # --- B. text blocks ------------------------------------------------------------------------------
-    blocks, _ = _parse(html)
+    blocks, _f, _a = _parse(html)
     edits, entries = [], []
     for el in blocks:
         inner = html[el["inner_start"]:el["inner_end"]]
@@ -335,6 +385,14 @@ def process_page(url, html, doc, photos, requested, catalog, used):
 # ---------------------------------------------------------------------------
 
 _STORAGE_URL = re.compile(r"https://[a-z0-9]+\.supabase\.co/storage/v1/object/public/[^\s\"'<>)\\]+")
+
+
+_SUPABASE_MEDIA = re.compile(r"^https://[a-z0-9]+\.supabase\.co/storage/v1/object/public/")
+
+
+def media_allowed(url):
+    """Only files from the Foundation's own storage are ever downloaded into the site."""
+    return bool(_SUPABASE_MEDIA.match(str(url or ""))) or bool(os.environ.get("SAF_ALLOW_ANY_URL"))
 
 
 def fetch_bytes(url):
@@ -394,3 +452,8 @@ def ensure_video_thumb(video_id, img_dir):
         im.save(path, quality=78, optimize=True, progressive=True)
     except Exception as exc:                               # a missing thumbnail must never fail a build
         print("  WARNING: no thumbnail for video %s (%s)" % (video_id, exc))
+
+
+def ytid(url):
+    m = re.search(r"(?:youtu\.be/|youtube\.com/(?:shorts/|watch\?v=|embed/))([A-Za-z0-9_-]{6,})", str(url or ""))
+    return m.group(1) if m else ""

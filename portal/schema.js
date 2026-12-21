@@ -12,6 +12,9 @@ const DATE = (k, l, o) => Object.assign({ k, l, t: 'date' }, o);
 const FILE = (k, l, o) => Object.assign({ k, l, t: 'file' }, o);
 const PHOTO = (k, l, o) => Object.assign({ k, l, t: 'photo' }, o);
 const YT = (k, l, o) => Object.assign({ k, l, t: 'youtube' }, o);
+const COLOR = (k, l, o) => Object.assign({ k, l, t: 'color' }, o);
+const PHOTOKEY = (k, l, o) => Object.assign({ k, l, t: 'photokey' }, o);
+const LINK = (k, l, o) => Object.assign({ k, l, t: 'link' }, o);
 const MULTI = (k, l, options, o) => Object.assign({ k, l, t: 'multiselect', options }, o);
 const RECS = (k, l, fields, o) => Object.assign({ k, l, t: 'records', fields }, o);
 const ROWS = (k, l, cols, o) => Object.assign({ k, l, t: 'rows', cols }, o);
@@ -24,7 +27,7 @@ const programmeOpts = () => (getVar('PROGRAMMES') || []).map(p => [p.slug, p.sho
 const ICONS = ['facebook', 'linkedin', 'instagram', 'youtube', 'tiktok'].map(x => [x, x]);
 
 const SECTIONS = [
-  { id: 'people', title: 'People', desc: 'Board, advisers and the executive team. Each person gets a card on the Leadership page and a full biography page.',
+  { id: 'people', icon: 'users', title: 'People', desc: 'Board, advisers and the executive team. Each person gets a card on the Leadership page and a full biography page.',
     blocks: [
       { v: 'BOARD', title: 'Board of Trustees and advisers', hint: 'Choose "Board of Trustees" or "Adviser to the Board" for each person.',
         def: RECS('', '', [
@@ -33,18 +36,18 @@ const SECTIONS = [
           SEL('group', 'Group', [['board', 'Board of Trustees'], ['adviser', 'Adviser to the Board']]),
           LG('summary', 'Short summary (shown on the card)'), STR('bio', 'Biography (one paragraph per box)'),
           LG('remit', 'Remit at the Foundation')
-        ], { itemTitle: 'name', slugFrom: 'name', add: { slug: '', name: '', role: '', credentials: '', summary: '', bio: [''], remit: '', group: 'adviser', photo: '' }, addLabel: 'Add a person' }) },
+        ], { itemTitle: 'name', slugFrom: 'name', view: { sub: 'role', img: 'photo', imgDefault: r => '/assets/img/people/' + r.slug + '.jpg', person: true }, add: { slug: '', name: '', role: '', credentials: '', summary: '', bio: [''], remit: '', group: 'adviser', photo: '' }, addLabel: 'Add a person' }) },
       { v: 'EXECUTIVE', title: 'Executive team',
         def: RECS('', '', [
           T('name', 'Full name'), T('role', 'Role or title'), T('credentials', 'Qualifications (one line)'),
           IMG('photo', 'Photograph', { square: true }),
           LG('summary', 'Short summary (shown on the card)'), STR('bio', 'Biography (one paragraph per box)'),
           LG('remit', 'Remit at the Foundation')
-        ], { itemTitle: 'name', slugFrom: 'name', add: { slug: '', name: '', role: '', credentials: '', summary: '', bio: [''], remit: '', group: 'executive', photo: '' }, addLabel: 'Add a team member' }) },
+        ], { itemTitle: 'name', slugFrom: 'name', view: { sub: 'role', img: 'photo', imgDefault: r => '/assets/img/people/' + r.slug + '.jpg', person: true }, add: { slug: '', name: '', role: '', credentials: '', summary: '', bio: [''], remit: '', group: 'executive', photo: '' }, addLabel: 'Add a team member' }) },
       { v: 'GOVERNANCE_BODIES', title: 'How decisions are made', def: ROWS('', '', [T(0, 'Body'), LG(1, 'Responsibility')], { addLabel: 'Add a row' }) },
     ] },
 
-  { id: 'partners', title: 'Partners', desc: 'Organisations you deliver alongside. Upload a logo only once the partner has given written permission.',
+  { id: 'partners', icon: 'handshake', title: 'Partners', desc: 'Organisations you deliver alongside. Upload a logo only once the partner has given written permission.',
     blocks: [
       { v: 'PARTNERS', title: 'Partner organisations',
         def: RECS('', '', [
@@ -52,7 +55,7 @@ const SECTIONS = [
           LG('description', 'Description'), URLF('url', 'Website (optional)'),
           IMG('logo', 'Logo', { logoFlag: 'logo_permission', hint: 'Shown only if you have the partner\'s written permission.' }),
           MULTI('programmes', 'Works with us on', programmeOpts)
-        ], { itemTitle: 'name', slugFrom: 'name', add: { slug: '', name: '', category: 'community-outreach', order: 9, description: '', programmes: [], logo_permission: null, logo: null, url: null }, addLabel: 'Add a partner' }) },
+        ], { itemTitle: 'name', slugFrom: 'name', view: { sub: 'description', img: 'logo', logo: true, imgDefault: r => r.logo ? '/assets/img/partners/' + r.logo : '' }, add: { slug: '', name: '', category: 'community-outreach', order: 9, description: '', programmes: [], logo_permission: null, logo: null, url: null }, addLabel: 'Add a partner' }) },
       { v: 'PARTNER_CATEGORIES', title: 'Partner groups (headings)', def: ROWS('', '', [T(0, 'Group id (do not change)', { readonly: true }), T(1, 'Heading'), LG(2, 'Introduction')], { fixed: true }) },
       { v: 'PARTNERS_INTRO', title: 'Page introduction', def: LG('', '') },
       { v: 'PARTNER_CTA', title: 'Call to action at the foot of the page', def: OBJ('', '', [T('heading', 'Heading'), LG('body', 'Text'), T('button', 'Button label')]) },
@@ -60,34 +63,34 @@ const SECTIONS = [
       { v: 'WHAT_WE_OFFER_PARTNERS', title: 'What we offer a partner', def: STR('', '') },
     ] },
 
-  { id: 'news', title: 'News', desc: 'News posts. Each one gets its own page, listed newest first.',
+  { id: 'news', icon: 'news', title: 'News', desc: 'News posts. Each one gets its own page, listed newest first.',
     blocks: [
       { v: 'NEWS', title: 'News posts',
         def: RECS('', '', [
           T('title', 'Headline'), T('date_display', 'Date as shown (for example "August 2026")'), DATE('date_iso', 'Date (for ordering and search engines)'),
           T('category', 'Category (for example Foundation news, Outreach)'), SEL('pillar', 'Pillar (optional)', pillarOptsNone),
           PHOTO('@NEWS_PHOTOS', 'Photograph'), LG('excerpt', 'Short summary'), STR('body', 'Article text (one paragraph per box)')
-        ], { itemTitle: 'title', slugFrom: 'title', add: { slug: '', title: '', date_iso: '', date_display: '', category: 'Foundation news', pillar: null, excerpt: '', body: [''] }, addLabel: 'Add a news post', sortHint: 'Newest first: put new posts at the top.' }) },
+        ], { itemTitle: 'title', slugFrom: 'title', view: { sub: 'date_display', photoMap: 'NEWS_PHOTOS' }, add: { slug: '', title: '', date_iso: '', date_display: '', category: 'Foundation news', pillar: null, excerpt: '', body: [''] }, addLabel: 'Add a news post', sortHint: 'Newest first: put new posts at the top.' }) },
     ] },
 
-  { id: 'stories', title: 'Stories and videos', desc: 'Films and stories from the field, the documentary on the home page, and the founder\'s film.',
+  { id: 'stories', icon: 'play', title: 'Stories and videos', desc: 'Films and stories from the field, the documentary on the home page, and the founder\'s film.',
     blocks: [
       { v: 'EXTERNAL_STORIES', title: 'Video stories (YouTube)', hint: 'Paste the YouTube link. The picture is fetched automatically. Vertical Shorts and normal videos both work.',
         def: RECS('', '', [
           YT('url', 'YouTube link'), T('title', 'Title'), LG('excerpt', 'Description'),
           IMG('thumb', 'Custom picture (optional)', { hint: 'Leave empty to use YouTube\'s own picture.' })
-        ], { itemTitle: 'title', add: { title: '', platform: 'YouTube', youtube_id: '', url: '', excerpt: '' }, addLabel: 'Add a video story' }) },
+        ], { itemTitle: 'title', view: { sub: 'excerpt', ytThumb: true }, add: { title: '', platform: 'YouTube', youtube_id: '', url: '', excerpt: '' }, addLabel: 'Add a video story' }) },
       { v: 'DOCUMENTARY', title: 'Documentary (home page)', def: OBJ('', '', [YT('url', 'YouTube link'), T('title', 'Title'), LG('blurb', 'Short description'), IMG('thumb', 'Custom picture (optional)')]) },
       { v: 'FOUNDER_VIDEO', title: 'Founder\'s film (founder biography page)', def: OBJ('', '', [YT('url', 'YouTube link'), T('title', 'Title')]) },
       { v: 'STORIES', title: 'Written stories',
         def: RECS('', '', [
           T('title', 'Title'), T('date_display', 'Date as shown'), DATE('date_iso', 'Date'), SEL('pillar', 'Pillar', pillarOptsNone),
           PHOTO('@STORY_PHOTOS', 'Photograph'), LG('excerpt', 'Short summary'), STR('body', 'Story text (one paragraph per box)')
-        ], { itemTitle: 'title', slugFrom: 'title', add: { slug: '', title: '', format: 'Written', pillar: null, date_display: '', date_iso: '', excerpt: '', body: [''] }, addLabel: 'Add a written story' }) },
+        ], { itemTitle: 'title', slugFrom: 'title', view: { sub: 'date_display', photoMap: 'STORY_PHOTOS' }, add: { slug: '', title: '', format: 'Written', pillar: null, date_display: '', date_iso: '', excerpt: '', body: [''] }, addLabel: 'Add a written story' }) },
       { v: 'STORIES_NOTE', title: 'Note at the top of the Stories page', def: LG('', '') },
     ] },
 
-  { id: 'projects', title: 'Projects and figures', desc: 'The project record and the headline figures.',
+  { id: 'projects', icon: 'chart', title: 'Projects and figures', desc: 'The project record and the headline figures.',
     blocks: [
       { v: 'PROJECTS', title: 'Projects delivered',
         def: ROWS('', '', [T(0, 'Year'), T(1, 'Project'), T(2, 'Partner'), T(3, 'Type'), LG(4, 'What was delivered'), T(5, 'Location'), SEL(6, 'Pillar', pillarOpts)], { itemTitle: 1, add: ['2026', '', '', '', '', '', 'education-skills'], addLabel: 'Add a project', sortHint: 'Oldest first: new projects go at the bottom.' }) },
@@ -95,7 +98,7 @@ const SECTIONS = [
       { v: 'TRACK_RECORD_NOTE', title: 'How to read this record', def: LG('', '') },
     ] },
 
-  { id: 'programmes', title: 'Programmes and pillars', desc: 'The three pillars and twelve programmes. Their structure is fixed, but every word and picture can be changed.',
+  { id: 'programmes', icon: 'book', title: 'Programmes and pillars', desc: 'The three pillars and twelve programmes. Their structure is fixed, but every word and picture can be changed.',
     blocks: [
       { v: 'PILLARS', title: 'Pillars',
         def: RECS('', '', [T('name', 'Name'), T('motto', 'Motto'), LG('lede', 'Short description'), STR('intro', 'Introduction (one paragraph per box)'), PHOTO('@PILLAR_PHOTOS', 'Photograph')], { itemTitle: 'name', fixed: true }) },
@@ -114,7 +117,7 @@ const SECTIONS = [
       { v: 'PROGRAMME_PRELAUNCH', title: 'What each programme needs before launch', def: ROWS('', '', [T(0, 'Condition'), LG(1, 'Explanation')], { fixed: true }) },
     ] },
 
-  { id: 'about', title: 'About the Foundation', desc: 'Vision, mission, values and our story.',
+  { id: 'about', icon: 'info', title: 'About the Foundation', desc: 'Vision, mission, values and our story.',
     blocks: [
       { v: 'VISION', title: 'Vision', def: LG('', '') },
       { v: 'MISSION', title: 'Mission', def: LG('', '') },
@@ -123,7 +126,7 @@ const SECTIONS = [
       { v: 'OPERATING_PRINCIPLES', title: 'How we work', def: ROWS('', '', [T(0, 'Principle'), LG(1, 'Explanation')], { addLabel: 'Add a principle' }) },
     ] },
 
-  { id: 'serve', title: 'Who we serve and impact', desc: 'The people we serve, displacement figures and how we measure impact.',
+  { id: 'serve', icon: 'map', title: 'Who we serve and impact', desc: 'The people we serve, displacement figures and how we measure impact.',
     blocks: [
       { v: 'BENEFICIARY_GROUPS', title: 'Groups we serve', def: ROWS('', '', [T(0, 'Group'), LG(1, 'Definition'), T(2, 'Main programmes')], { addLabel: 'Add a group' }) },
       { v: 'NEED_STATS', title: 'Displacement figures', def: RECS('', '', [T('figure', 'Figure'), T('label', 'Label'), T('sub', 'Source line')], { itemTitle: 'label', add: { figure: '', icon: 'people', label: '', sub: '' } }) },
@@ -138,7 +141,7 @@ const SECTIONS = [
       { v: 'INDICATORS', title: 'Indicators by pillar', def: ROWS('', '', [T(0, 'Pillar'), LG(1, 'Output: what we did'), LG(2, 'Outcome: what changed')], { addLabel: 'Add a row' }) },
     ] },
 
-  { id: 'involve', title: 'Get involved', desc: 'The four ways to help, volunteer roles and ambassadors.',
+  { id: 'involve', icon: 'heart', title: 'Get involved', desc: 'The four ways to help, volunteer roles and ambassadors.',
     blocks: [
       { v: 'GET_INVOLVED', title: 'The four routes',
         def: RECS('', '', [T('title', 'Title'), LG('teaser', 'One-line teaser (home page)'), LG('summary', 'Summary'), LG('detail', 'More detail'), T('cta', 'Button label'), PHOTO('@GET_INVOLVED_PHOTOS', 'Photograph')], { itemTitle: 'title', fixed: true }) },
@@ -147,7 +150,7 @@ const SECTIONS = [
       { v: 'AMBASSADOR_WHAT', title: 'What an ambassador does', def: STR('', '') },
     ] },
 
-  { id: 'contact', title: 'Contact and social links', desc: 'Phone, email, address, opening hours and social media. These appear in the header, footer, Contact page and search results.',
+  { id: 'contact', icon: 'phone', title: 'Contact and social links', desc: 'Phone, email, address, opening hours and social media. These appear in the header, footer, Contact page and search results.',
     blocks: [
       { v: 'SITE', title: 'Contact details',
         def: OBJ('', '', [
@@ -158,7 +161,7 @@ const SECTIONS = [
         ]) },
     ] },
 
-  { id: 'donate', title: 'Donations', desc: 'Quick-pick amounts, where a gift can be directed, and bank details.',
+  { id: 'donate', icon: 'card', title: 'Donations', desc: 'Quick-pick amounts, where a gift can be directed, and bank details.',
     blocks: [
       { v: 'DONATION_TIERS', title: 'Quick-pick amounts', hint: 'Donors can also type any amount. These are shortcuts.',
         def: RECS('', '', [NUM('amount', 'Amount in naira (a number)'), T('label', 'Label as shown (for example ₦5,000)'), LG('funds', 'What it pays for')], { itemTitle: 'label', add: { amount: 1000, label: '₦1,000', funds: '' }, addLabel: 'Add an amount' }) },
@@ -167,7 +170,39 @@ const SECTIONS = [
       { v: 'FOREIGN_ACCOUNTS', title: 'Foreign currency accounts', def: { t: 'objmap', fields: [T('bank', 'Bank'), T('account_name', 'Account name'), T('account_number', 'Account number')] } },
     ] },
 
-  { id: 'accountability', title: 'Governance, policies and reports', desc: 'Policies and publications (upload a PDF to replace or add one), governance and risk.',
+  { id: 'newpages', icon: 'layout', title: 'New pages', desc: 'Create extra pages (an annual report, a campaign, a event) with a picture, text, photos, a video and a button. Add them to the menu under "Menu and footer".',
+    blocks: [
+      { v: 'CUSTOM_PAGES', title: 'Pages you have created', hint: 'The page address is made from the title. Example: "Annual report 2026" becomes /annual-report-2026/.',
+        def: RECS('', '', [
+          T('title', 'Page title'), T('eyebrow', 'Small label above the title (optional)'), LG('lede', 'Introduction under the title'),
+          LG('description', 'Description for Google (about 150 characters)'), PHOTOKEY('hero', 'Banner photograph'),
+          RECS('sections', 'Sections', [
+            T('heading', 'Heading'), STR('body', 'Text (one paragraph per box)'), PHOTOKEY('photo', 'Photograph (optional)'),
+            SEL('layout', 'Photograph position', [['text-left', 'Text on the left, photograph on the right'], ['text-right', 'Photograph on the left, text on the right']]),
+            URLF('video', 'YouTube video (optional)'), T('button_label', 'Button label (optional)'), LINK('button_url', 'Button goes to'),
+            SEL('style', 'Background', [['plain', 'White'], ['tinted', 'Light grey-blue'], ['navy', 'Dark blue']])
+          ], { itemTitle: 'heading', add: { heading: '', body: [''], photo: '', layout: 'text-left', video: '', button_label: '', button_url: '', style: 'plain' }, addLabel: 'Add a section' })
+        ], { itemTitle: 'title', slugFrom: 'title', view: { sub: 'slug', page: true }, add: { slug: '', title: '', eyebrow: '', lede: '', description: '', hero: '', sections: [] }, addLabel: 'Create a page' }) },
+    ] },
+
+  { id: 'menu', icon: 'menu2', title: 'Menu and footer', desc: 'The main menu at the top of every page, and the links in the footer.',
+    blocks: [
+      { v: 'NAV', title: 'Main menu', hint: 'Each item can have a drop-down list underneath. Addresses start with / for pages on this site (for example /donate/).',
+        def: RECS('', '', [
+          T('label', 'Menu label'), LINK('url', 'Goes to'),
+          RECS('children', 'Drop-down items', [T('label', 'Label'), LINK('url', 'Goes to'), T('desc', 'Small description')], { itemTitle: 'label', add: { label: '', url: '/', desc: '' }, addLabel: 'Add a drop-down item' })
+        ], { itemTitle: 'label', add: { label: '', url: '/', children: [] }, addLabel: 'Add a menu item' }) },
+      { v: 'ACCOUNTABILITY_LINKS', title: 'Footer: Accountability column', def: ROWS('', '', [T(0, 'Label'), LINK(1, 'Goes to')], { itemTitle: 0, addLabel: 'Add a link' }) },
+      { v: 'FOOTER_UTILITY', title: 'Footer: small links along the bottom', def: ROWS('', '', [T(0, 'Label'), LINK(1, 'Goes to')], { itemTitle: 0, addLabel: 'Add a link' }) },
+    ] },
+
+  { id: 'look', icon: 'palette', title: 'Look and feel', desc: 'The logo and brand colours used across the whole site.',
+    blocks: [
+      { v: 'BRAND', title: 'Logo', hint: 'Upload a PNG with a transparent or white background, ideally square-ish and at least 600 pixels wide. It replaces the logo in the header, footer and browser tab.', def: OBJ('', '', [IMG('logo', 'Site logo', { logo: true })]) },
+      { v: 'THEME', title: 'Brand colours', hint: 'Change with care: keep the colours dark enough that white text stays easy to read.', def: OBJ('', '', [COLOR('navy', 'Dark blue (headings, footer, banners)'), COLOR('blue', 'Blue (links, highlights)'), COLOR('orange', 'Orange (Donate button and accents)')]) },
+    ] },
+
+  { id: 'accountability', icon: 'shield', title: 'Governance, policies and reports', desc: 'Policies and publications (upload a PDF to replace or add one), governance and risk.',
     blocks: [
       { v: 'POLICIES', title: 'Policies',
         def: RECS('', '', [T('num', 'Number'), T('title', 'Title'), T('subtitle', 'Subtitle'), T('status', 'Status'), FILE('file', 'PDF document'), LG('summary', 'Summary'), T('category', 'Category')], { itemTitle: 'title', add: { num: '', slug: '', title: '', subtitle: '', status: '', file: '', summary: '', category: 'Policy' }, slugFrom: 'title', addLabel: 'Add a policy' }) },

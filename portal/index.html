@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F2A47">
 <title>Synia Aid Foundation site editor</title>
 <link rel="icon" href="/assets/img/icon-32.png" sizes="32x32" type="image/png">
 <link rel="stylesheet" href="/admin/admin.css">
@@ -11,29 +12,42 @@
 <body>
 
 <div id="login" class="login" hidden>
-  <form class="login__card" id="login-form" autocomplete="on">
-    <img class="login__logo" src="/assets/img/logo-full-240.png" alt="Synia Aid Foundation" width="120" height="122">
-    <h1>Site editor</h1>
-    <p class="muted">Sign in to edit the Synia Aid Foundation website.</p>
-    <label>Email<input id="login-email" type="email" autocomplete="username" required></label>
-    <label>Password<input id="login-pass" type="password" autocomplete="current-password" required></label>
-    <p class="error" id="login-error" role="alert" hidden></p>
-    <button class="btn btn--primary" type="submit">Sign in</button>
-  </form>
+  <div class="login__art">
+    <div class="login__logo"><img src="/assets/img/logo-full-240.png" alt="" width="80" height="81"></div>
+    <div>
+      <h2>Edit your website, in your own words.</h2>
+      <p>Change any text or photograph, add news and stories, update your team and partners. Nothing goes live until you press Publish.</p>
+    </div>
+    <p class="small" style="margin:0">Synia Aid Foundation &middot; Hope for the Common Man</p>
+  </div>
+  <div class="login__panel">
+    <form class="login__card" id="login-form" autocomplete="on">
+      <div><h1>Welcome back</h1><p class="muted" style="margin:0">Sign in to the site editor.</p></div>
+      <label>Email<input id="login-email" type="email" autocomplete="username" required></label>
+      <label>Password<input id="login-pass" type="password" autocomplete="current-password" required></label>
+      <p class="error" id="login-error" role="alert" hidden></p>
+      <button class="btn btn--primary" type="submit">Sign in</button>
+      <p class="small muted">Forgotten your password? Ask the person who set up your editor to set a new one.</p>
+    </form>
+  </div>
 </div>
 
 <div id="app" class="app" hidden>
-  <header class="topbar">
-    <button class="topbar__menu" id="menu-btn" aria-label="Menu" type="button">&#9776;</button>
-    <a class="topbar__brand" href="#/"><img src="/assets/img/icon-32.png" alt="" width="24" height="24"> Site editor</a>
-    <div class="topbar__status" id="status" role="status"></div>
-    <div class="topbar__actions">
-      <a class="btn btn--ghost" href="/" target="_blank" rel="noopener">View live site</a>
-      <button class="btn btn--ghost" id="btn-save" type="button">Save draft</button>
-      <button class="btn btn--primary" id="btn-publish" type="button">Publish</button>
+  <aside class="side" id="side">
+    <a class="side__brand" href="#/"><img src="/assets/img/logo-full-240.png" alt=""><div><b>Site editor</b><span>Synia Aid Foundation</span></div></a>
+    <nav class="side__nav" id="nav" aria-label="Sections"></nav>
+    <div class="side__foot"><div class="avatar" id="avatar"></div><span id="whoami"></span><button id="btn-signout" type="button" title="Sign out" aria-label="Sign out"></button></div>
+  </aside>
+  <header class="top">
+    <button class="iconbtn top__menu" id="menu-btn" aria-label="Menu" type="button"></button>
+    <div><div class="top__title" id="page-title">Home</div></div>
+    <div class="status" id="status" role="status"><i></i><span></span></div>
+    <div class="top__actions">
+      <a class="btn btn--ghost" href="/" target="_blank" rel="noopener" id="btn-view"></a>
+      <button class="btn btn--ghost" id="btn-save" type="button"></button>
+      <button class="btn btn--primary" id="btn-publish" type="button"></button>
     </div>
   </header>
-  <nav class="side" id="side" aria-label="Sections"></nav>
   <main class="main" id="main" tabindex="-1"></main>
 </div>
 
