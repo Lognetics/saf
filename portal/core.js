@@ -125,16 +125,18 @@ async function saveDraft(quiet) {
   }
 }
 
+async function api(name, body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (session ? session.access_token : '') }, body: JSON.stringify(body || {}) });
+  let j = {}; try { j = await r.json(); } catch (_) {}
+  if (!r.ok || j.error) throw new Error(j.error || ('Request failed (' + r.status + ')'));
+  return j;
+}
+
 async function publish(note) {
   await saveDraft(true);
   if (State.dirty) throw new Error('The draft could not be saved, so nothing was published.');
-  const { data, error } = await sb.functions.invoke('publish', { body: { note: note || '' } });
-  if (error) {
-    let msg = error.message;
-    try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (_) {}
-    throw new Error(msg);
-  }
-  if (data && data.error) throw new Error(data.error);
+  const data = await api('publish', { note: note || '' });
   State.published = clone(State.draft);
   await loadHistory();
   updateStatus();

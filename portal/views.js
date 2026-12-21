@@ -165,12 +165,7 @@ async function viewUsers(main) {
   if (State.role !== 'owner') { wrap.append(el('p', { class: 'muted' }, 'Only an owner can add or remove people.')); main.append(wrap); return; }
   const box = el('div', { class: 'card' }, el('h2', {}, 'Who can edit'), el('p', { class: 'muted' }, 'Loading…'));
   wrap.append(box); main.append(wrap);
-  async function call(body) {
-    const { data, error } = await sb.functions.invoke('admins', { body });
-    if (error) { let msg = error.message; try { const j = await error.context.json(); if (j.error) msg = j.error; } catch (_) {} throw new Error(msg); }
-    if (data && data.error) throw new Error(data.error);
-    return data;
-  }
+  const call = body => api('admins', body);
   async function draw() {
     let res; try { res = await call({ action: 'list' }); } catch (e) { box.innerHTML = ''; box.append(el('h2', {}, 'Who can edit'), el('p', { class: 'error' }, e.message)); return; }
     box.innerHTML = ''; box.append(el('h2', {}, 'Who can edit'));

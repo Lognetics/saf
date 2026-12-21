@@ -9,6 +9,7 @@ the build fails, so a broken connection can never publish a site with the edits 
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -24,6 +25,12 @@ req = urllib.request.Request(url + "/rest/v1/site_content?id=eq.published&select
 try:
     with urllib.request.urlopen(req, timeout=30) as r:
         rows = json.load(r)
+except urllib.error.HTTPError as exc:
+    if exc.code == 404:      # the editor's tables have not been created yet
+        print("fetch_content: the editor database is not set up yet; building from saf/data.py only")
+        sys.exit(0)
+    print("fetch_content: FAILED to read published content:", exc)
+    sys.exit(1)
 except Exception as exc:
     print("fetch_content: FAILED to read published content:", exc)
     sys.exit(1)
