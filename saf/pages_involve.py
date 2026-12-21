@@ -103,9 +103,9 @@ def get_involved():
 
 DONATE_FAQS = [
     ("Will I get a receipt?",
-     "Yes. A receipt is emailed to you immediately, showing our registered name, our registration number "
-     "CAC/IT/NO 121882, the amount and the date. If it does not arrive, check your spam folder and then "
-     "email us — we will resend it."),
+     "Yes. Our payment provider, Paystack, emails you a payment receipt. If you would also like a receipt from "
+     "the Foundation, showing our registered name and registration number CAC/IT/NO 121882, email us with "
+     "your payment reference and we will send one."),
     ("Can I cancel a monthly gift?",
      "At any time, without giving a reason. Email info@syniafoundation.org or call us and we will cancel it "
      "and confirm in writing. You can also cancel through the payment provider directly."),
@@ -262,7 +262,7 @@ def donate():
 
           <p class="gateway-note">{icon("shield", "", 20)}
             <span>Payments are processed on the provider's own secure pages. No card details are stored on this
-            website. Every gift is receipted with our registered name and number.</span></p>
+            website. A receipt is emailed to you by Paystack.</span></p>
 
           <div class="hp" aria-hidden="true"><label for="donate-website">Leave empty</label>
             <input type="text" id="donate-website" name="website" tabindex="-1" autocomplete="off"></div>
@@ -335,19 +335,21 @@ def donate():
 def thank_you():
     return page_hero(
         title="Thank you",
-        lede="Your gift has been received, and a receipt is on its way to your inbox.",
-        eyebrow_text="Donation complete",
+        lede="Thank you for giving to Synia Aid Foundation.",
+        eyebrow_text="Your gift",
         trail=[("Home", "/"), ("Donate", "/donate/"), ("Thank you", None)],
     ) + f'''
 <section class="section section--tight">
   <div class="container">
     <div class="grid grid--sidebar">
       <div class="prose">
+        <div class="note note--info" data-donate-result hidden><p class="note__title" data-donate-title>Checking your payment…</p>
+          <div class="note__body"><p data-donate-body></p></div></div>
         <h2>What happens next</h2>
         <ol class="steps">
-          <li><div><h3>Your receipt</h3><p>An email receipt is sent immediately, showing our registered name,
-            our registration number CAC/IT/NO 121882, the amount and the date. If it has not arrived within a
-            few minutes, check your spam folder and then email us.</p></div></li>
+          <li><div><h3>Your receipt</h3><p>Our payment provider, Paystack, emails you a payment receipt. If it has not
+            arrived within a few minutes, check your spam folder. If you would like a receipt from the Foundation
+            itself, showing our registration number CAC/IT/NO 121882, email us with the reference above.</p></div></li>
           <li><div><h3>Your gift is recorded against what you chose</h3><p>If you directed your gift to a pillar
             or a programme, that restriction is recorded and honoured absolutely.</p></div></li>
           <li><div><h3>You will hear how it was used</h3><p>We report on our programmes honestly — including

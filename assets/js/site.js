@@ -268,6 +268,37 @@
   }
 
   /* ---------------------------------------------------------------------
+     Thank-you page: say "received" only when Paystack confirms the payment.
+     --------------------------------------------------------------------- */
+  var result = $('[data-donate-result]');
+  if (result) {
+    var ref = new URLSearchParams(window.location.search).get('reference') || new URLSearchParams(window.location.search).get('trxref');
+    var title = $('[data-donate-title]', result), body = $('[data-donate-body]', result);
+    if (!ref) { result.hidden = true; }
+    else {
+      result.hidden = false;
+      fetch('/api/verify/?reference=' + encodeURIComponent(ref)).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.status === 'success') {
+          var amt = '₦' + Number(d.amount).toLocaleString('en-NG');
+          title.textContent = 'Your gift of ' + amt + (d.frequency === 'monthly' ? ' a month' : '') + ' has been received. Thank you.';
+          body.textContent = d.frequency === 'monthly'
+            ? 'Your card will be charged this amount every month until you cancel. Reference: ' + ref + '.'
+            : 'Reference: ' + ref + '. Keep this reference if you ever need to ask us about your gift.';
+          result.className = 'note note--good';
+        } else if (d.status === 'abandoned' || d.status === 'failed' || d.status === 'reversed') {
+          title.textContent = 'This payment was not completed.';
+          body.innerHTML = 'No gift was taken. You can <a href="/donate/">try again</a>, or give by bank transfer. If you think you were charged, email <a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a> with reference ' + ref + '.';
+          result.className = 'note note--warn';
+        } else {
+          title.textContent = 'We are still confirming your payment.';
+          body.innerHTML = 'This can take a few minutes. If you were charged and do not hear from us, email <a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a> with reference ' + ref + '.';
+          result.className = 'note note--info';
+        }
+      }).catch(function () { title.textContent = 'Thank you for giving.'; body.textContent = 'We could not check the payment status just now.'; });
+    }
+  }
+
+  /* ---------------------------------------------------------------------
      Filters (programmes, stories, projects, news)
      --------------------------------------------------------------------- */
   $$('[data-filter-group]').forEach(function (group) {
@@ -435,60 +466,41 @@
         return;
       }
 
-      // A donation is never routed to email. Until the payment gateway is
-      // connected, we send the donor to the bank-transfer panel rather than to
-      // a checkout page that does not exist.
+      // A donation is never routed to email. The server opens a Paystack checkout (a real monthly
+      // subscription when "monthly" is chosen) and we send the donor to Paystack's own secure page.
       if (kind === 'donation') {
-        if (DONATE_ENDPOINT) { form.action = DONATE_ENDPOINT; return; }
         e.preventDefault();
-        if (PAYSTACK_KEY) {
-          var amt = currentAmount();
-          var fd = new FormData(form);
-          var freqEl = form.querySelector('input[name="frequency"]:checked');
-          var loadPaystack = function (cb) {
-            if (window.PaystackPop) return cb();
-            var sc = document.createElement('script');
-            sc.src = 'https://js.paystack.co/v1/inline.js';
-            sc.onload = cb;
-            sc.onerror = function () {
-              if (status) {
-                status.textContent = 'Could not reach the payment provider. Please try again or give by bank transfer below.';
-                status.className = 'form-status is-error';
-              }
-            };
-            document.head.appendChild(sc);
-          };
-          loadPaystack(function () {
-            window.PaystackPop.setup({
-              key: PAYSTACK_KEY,
-              email: fd.get('email'),
-              amount: Math.round(amt * 100),
-              currency: 'NGN',
-              ref: 'SAF-' + Date.now(),
-              metadata: { custom_fields: [
-                { display_name: 'Donor name', variable_name: 'donor_name', value: fd.get('name') || '' },
-                { display_name: 'Designation', variable_name: 'designation', value: fd.get('designation') || '' },
-                { display_name: 'Frequency', variable_name: 'frequency', value: freqEl ? freqEl.value : 'once' },
-                { display_name: 'Anonymous', variable_name: 'anonymous', value: fd.get('anonymous') || 'no' }
-              ] },
-              callback: function () { window.location.href = '/donate/thank-you/'; },
-              onClose: function () {}
-            }).openIframe();
-          });
-          return;
-        }
-        if (status) {
-          status.innerHTML = 'Card and mobile payments are not connected on this site yet. ' +
-            'You can give by bank transfer using the details below, or email ' +
-            '<a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a> and we will help.';
-          status.className = 'form-status is-error';
-        }
-        var bank = document.getElementById('bank-transfer');
-        if (bank) {
-          bank.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
-          bank.setAttribute('tabindex', '-1');
-          bank.focus({ preventScroll: true });
-        }
+        var checked = form.querySelector('input[name="amount"]:checked');
+        var amt = 0;
+        if (checked && checked.value === 'custom') {
+          var cv = form.querySelector('[data-donate-custom]');
+          amt = parseFloat(cv && cv.value);
+        } else if (checked) { amt = parseFloat(checked.value); }
+        var fd = new FormData(form);
+        var freqEl = form.querySelector('input[name="frequency"]:checked');
+        var btn = form.querySelector('[data-donate-submit]');
+        var setStatus = function (html, bad) {
+          if (!status) return;
+          status.innerHTML = html;
+          status.className = 'form-status ' + (bad ? 'is-error' : 'is-ok');
+        };
+        var fail = function (msg) {
+          setStatus((msg || 'The payment page could not be opened.') + ' You can also give by <a href="#bank-transfer">bank transfer</a>, or email <a href="mailto:' + CONTACT_EMAIL + '">' + CONTACT_EMAIL + '</a>.', true);
+          if (btn) btn.disabled = false;
+        };
+        if (!(amt > 0)) { fail('Please choose or enter an amount.'); return; }
+        if (btn) btn.disabled = true;
+        setStatus('Taking you to our secure payment page…', false);
+        fetch('/api/donate/', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: fd.get('name'), email: fd.get('email'), amount: amt,
+            frequency: freqEl ? freqEl.value : 'once', designation: fd.get('designation') || '',
+            anonymous: fd.get('anonymous') ? true : false, website: fd.get('website') || ''
+          })
+        }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (x) { if (x.ok && x.j.url) { window.location.href = x.j.url; } else { fail(x.j && x.j.error); } })
+          .catch(function () { fail('We could not reach the payment service.'); });
         return;
       }
 
